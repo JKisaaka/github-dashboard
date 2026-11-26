@@ -4,6 +4,20 @@ import './App.css'
 const CACHE_KEY = 'github-dashboard-cache'
 const ONE_HOUR = 60 * 60 * 1000
 
+const LANGUAGE_COLORS = {
+  Java: '#b07219',
+  JavaScript: '#f1e05a',
+  CSS: '#8957e5',
+  HTML: '#e34c26',
+  Python: '#3572A5',
+  Kotlin: '#A97BFF',
+  TypeScript: '#3178c6',
+}
+
+function languageColor(language) {
+  return LANGUAGE_COLORS[language] || '#58a6ff'
+}
+
 function readCache() {
   try {
     const saved = JSON.parse(localStorage.getItem(CACHE_KEY))
@@ -80,7 +94,8 @@ function App() {
   }, [])
 
   const maxBytes = Math.max(1, ...Object.values(languageBytes))
-  const totalBytes = Object.values(languageBytes).reduce((a, b) => a + b, 0)
+  const totalBytes =
+    Object.values(languageBytes).reduce((a, b) => a + b, 0) || 1
   const totalStars = repos.reduce((sum, repo) => sum + repo.stargazers_count, 0)
   const languageCount = Object.keys(languageBytes).length
   const memberSince = user ? new Date(user.created_at).getFullYear() : ''
@@ -94,67 +109,96 @@ function App() {
   }
 
   return (
-    <div>
-      <div className="profile-card">
-        <img src={user.avatar_url} alt="avatar" width="120" />
-        <div>
+    <div className="layout">
+      <aside className="sidebar">
+        <div className="profile-card">
+          <img
+  className="avatar"
+  src="/profile.jpg"
+  alt={user.name || user.login}
+  onError={(e) => {
+    e.target.onerror = null
+    e.target.src = user.avatar_url
+  }}
+/>
           <h1>{user.name || user.login}</h1>
           <p className="muted">@{user.login}</p>
-          <p>{user.bio || 'No bio yet'}</p>
+          <p className="bio">{user.bio || 'No bio yet'}</p>
         </div>
-      </div>
 
-      <div className="stats">
-        <div className="stat">
-          <span className="stat-number">{user.public_repos}</span>
-          <span className="muted">Repos</span>
-        </div>
-        <div className="stat">
-          <span className="stat-number">{languageCount}</span>
-          <span className="muted">Languages</span>
-        </div>
-        <div className="stat">
-          <span className="stat-number">{totalStars}</span>
-          <span className="muted">Stars</span>
-        </div>
-        <div className="stat">
-          <span className="stat-number">{memberSince}</span>
-          <span className="muted">On GitHub since</span>
-        </div>
-      </div>
-
-      <h2>Languages</h2>
-      {Object.entries(languageBytes)
-        .sort((a, b) => b[1] - a[1])
-        .map(([language, bytes]) => (
-          <div key={language} className="bar-row">
-            <span className="bar-label">{language}</span>
-            <div
-              className="bar"
-              style={{ width: `${(bytes / maxBytes) * 100}%` }}
-            ></div>
-            <span>{Math.round((bytes / totalBytes) * 100)}%</span>
+        <div className="stats">
+          <div className="stat">
+            <span className="stat-number">{user.public_repos}</span>
+            <span className="muted">Repos</span>
           </div>
-        ))}
+          <div className="stat">
+            <span className="stat-number">{languageCount}</span>
+            <span className="muted">Languages</span>
+          </div>
+          <div className="stat">
+            <span className="stat-number">{totalStars}</span>
+            <span className="muted">Stars</span>
+          </div>
+          <div className="stat">
+            <span className="stat-number">{memberSince}</span>
+            <span className="muted">On GitHub since</span>
+          </div>
+        </div>
+      </aside>
 
-      <h2>My Repositories</h2>
-      <div className="repo-grid">
-        {repos.map((repo) => (
-          <a
-            key={repo.id}
-            href={repo.html_url}
-            className="repo-card"
-            target="_blank"
-            rel="noreferrer"
-          >
-            <h3>{repo.name}</h3>
-            <p className="muted">
-              {repo.description || 'No description yet'}
-            </p>
-            {repo.language && <span className="tag">{repo.language}</span>}
-          </a>
-        ))}
-      </div>
+      <main className="main">
+        <section className="panel">
+          <h2>Languages</h2>
+          {Object.entries(languageBytes)
+            .sort((a, b) => b[1] - a[1])
+            .map(([language, bytes]) => (
+              <div key={language} className="bar-row">
+                <span className="bar-label">{language}</span>
+                <div className="bar-track">
+                  <div
+                    className="bar"
+                    style={{
+                      width: `${(bytes / maxBytes) * 100}%`,
+                      background: languageColor(language),
+                    }}
+                  ></div>
+                </div>
+                <span className="bar-percent">
+                  {Math.round((bytes / totalBytes) * 100)}%
+                </span>
+              </div>
+            ))}
+        </section>
+
+        <section>
+          <h2>My Repositories</h2>
+          <div className="repo-grid">
+            {repos.map((repo) => (
+              <a
+                key={repo.id}
+                href={repo.html_url}
+                className="repo-card"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <h3>{repo.name}</h3>
+                <p className="muted">
+                  {repo.description || 'No description yet'}
+                </p>
+                {repo.language && (
+                  <span className="tag">
+                    <span
+                      className="dot"
+                      style={{ background: languageColor(repo.language) }}
+                    ></span>
+                    {repo.language}
+                  </span>
+                )}
+              </a>
+            ))}
+          </div>
+        </section>
+      </main>
     </div>
   )
 }
