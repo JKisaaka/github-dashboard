@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import './App.css'
 
-const CACHE_KEY = 'github-dashboard-cache'
+const CACHE_KEY = 'github-dashboard-cache-v2'
 const ONE_HOUR = 60 * 60 * 1000
 
 const LANGUAGE_COLORS = {
@@ -34,70 +34,63 @@ function App() {
   const [user, setUser] = useState(null)
   const [repos, setRepos] = useState([])
   const [error, setError] = useState(null)
-  const [languageBytes, setLanguageBytes] = useState({})
+  const [languageCounts, setLanguageCounts] = useState({})
 
   useEffect(() => {
     const cached = readCache()
     if (cached) {
       setUser(cached.user)
       setRepos(cached.repos)
-      setLanguageBytes(cached.languageBytes)
+      setLanguageCounts(cached.languageCounts)
       return
     }
 
-    let userData = null
+    async function load() {
+      try {
+        const [userRes, reposRes] = await Promise.all([
+          fetch('https://api.github.com/users/JKisaaka'),
+          fetch('https://api.github.com/users/JKisaaka/repos?sort=updated'),
+        ])
+        const userData = await userRes.json()
+        const repoData = await reposRes.json()
 
-    fetch('https://api.github.com/users/JKisaaka')
-      .then((response) => response.json())
-      .then((data) => {
-        if (data.message) {
-          setError(data.message)
-        } else {
-          userData = data
-          setUser(data)
+        if (!userRes.ok || !reposRes.ok) {
+          setError(userData.message || repoData.message)
+          return
         }
-      })
-      .catch((err) => setError(err.message))
 
-    fetch('https://api.github.com/users/JKisaaka/repos?sort=updated')
-      .then((response) => response.json())
-      .then((data) => {
-        if (Array.isArray(data)) {
-          setRepos(data)
-          Promise.all(
-            data.map((repo) =>
-              fetch(repo.languages_url).then((res) => res.json())
-            )
-          ).then((results) => {
-            const totals = {}
-            results.forEach((langs) => {
-              Object.entries(langs).forEach(([lang, bytes]) => {
-                totals[lang] = (totals[lang] || 0) + bytes
-              })
-            })
-            setLanguageBytes(totals)
-            if (userData) {
-              localStorage.setItem(
-                CACHE_KEY,
-                JSON.stringify({
-                  time: Date.now(),
-                  user: userData,
-                  repos: data,
-                  languageBytes: totals,
-                })
-              )
-            }
+        const totals = {}
+        repoData.forEach((repo) => {
+          if (repo.language) {
+            totals[repo.language] = (totals[repo.language] || 0) + 1
+          }
+        })
+
+        setUser(userData)
+        setRepos(repoData)
+        setLanguageCounts(totals)
+        localStorage.setItem(
+          CACHE_KEY,
+          JSON.stringify({
+            time: Date.now(),
+            user: userData,
+            repos: repoData,
+            languageCounts: totals,
           })
-        }
-      })
-      .catch((err) => setError(err.message))
+        )
+      } catch (err) {
+        setError(err.message)
+      }
+    }
+
+    load()
   }, [])
 
-  const maxBytes = Math.max(1, ...Object.values(languageBytes))
-  const totalBytes =
-    Object.values(languageBytes).reduce((a, b) => a + b, 0) || 1
+  const maxCount = Math.max(1, ...Object.values(languageCounts))
+  const totalCount =
+    Object.values(languageCounts).reduce((a, b) => a + b, 0) || 1
   const totalStars = repos.reduce((sum, repo) => sum + repo.stargazers_count, 0)
-  const languageCount = Object.keys(languageBytes).length
+  const languageCount = Object.keys(languageCounts).length
   const memberSince = user ? new Date(user.created_at).getFullYear() : ''
 
   if (error) {
@@ -140,23 +133,23 @@ function App() {
 
       <main className="main">
         <section className="panel">
-          <h2>Languages</h2>
-          {Object.entries(languageBytes)
+          <h2>Main language by repo</h2>
+          {Object.entries(languageCounts)
             .sort((a, b) => b[1] - a[1])
-            .map(([language, bytes]) => (
+            .map(([language, count]) => (
               <div key={language} className="bar-row">
                 <span className="bar-label">{language}</span>
                 <div className="bar-track">
                   <div
                     className="bar"
                     style={{
-                      width: `${(bytes / maxBytes) * 100}%`,
+                      width: `${(count / maxCount) * 100}%`,
                       background: languageColor(language),
                     }}
                   ></div>
                 </div>
                 <span className="bar-percent">
-                  {Math.round((bytes / totalBytes) * 100)}%
+                  {Math.round((count / totalCount) * 100)}%
                 </span>
               </div>
             ))}
