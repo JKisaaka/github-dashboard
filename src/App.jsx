@@ -112,15 +112,7 @@ function App() {
     <div className="layout">
       <aside className="sidebar">
         <div className="profile-card">
-          <img
-  className="avatar"
-  src="/profile.jpg"
-  alt={user.name || user.login}
-  onError={(e) => {
-    e.target.onerror = null
-    e.target.src = user.avatar_url
-  }}
-/>
+          <img className="avatar" src={user.avatar_url} alt="avatar" />
           <h1>{user.name || user.login}</h1>
           <p className="muted">@{user.login}</p>
           <p className="bio">{user.bio || 'No bio yet'}</p>
